@@ -18,6 +18,7 @@ class Settings(BaseSettings):
     environment: str = "development"
     api_prefix: str = "/api/v1"
     database_url: str = "sqlite:///./slidecraft.db"
+    artifact_storage_dir: str = "./storage/artifacts"
     llm_provider: str = "deepseek"
     cors_origins: list[str] = Field(
         default_factory=lambda: [
