@@ -13,7 +13,7 @@ from slidecraft_backend.domain.enums import (
 
 
 class DomainModel(BaseModel):
-    model_config = ConfigDict(str_strip_whitespace=True)
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
 
 class PresentationRequest(DomainModel):

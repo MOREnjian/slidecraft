@@ -1,6 +1,6 @@
 # API 草案
 
-> 状态：阶段 0。除健康检查外，以下接口都是计划，尚未实现。
+> 状态：阶段 2。已实现健康检查和大纲预览，其余接口仍是计划。
 
 统一前缀：`/api/v1`。请求和响应使用 JSON，错误采用统一结构：
 
@@ -19,8 +19,24 @@
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
 | GET | `/api/v1/health` | 返回服务名、版本、环境和状态 |
+| POST | `/api/v1/outlines` | 根据生成需求返回经校验的结构化大纲 |
 
 `GET /` 不在 OpenAPI 中，只用于返回服务元数据和文档地址。
+
+`POST /api/v1/outlines` 是阶段 2 的独立预览接口，不持久化任务。阶段 5 的
+`POST /tasks` 会复用同一 `OutlineService`，再接入任务状态和持久化。
+
+Provider 错误采用相同错误包络，例如：
+
+```json
+{
+  "error": {
+    "code": "LLM_REQUEST_FAILED",
+    "message": "模型服务返回 HTTP 429。",
+    "details": {"provider_status": 429}
+  }
+}
+```
 
 ## 2. 计划中的任务接口
 
