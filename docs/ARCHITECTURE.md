@@ -1,6 +1,6 @@
 # SlideCraft 架构
 
-> 状态：阶段 3。本文区分当前实现与后续计划；未标记为当前的内容尚未实现。
+> 状态：阶段 4。本文区分当前实现与后续计划；未标记为当前的内容尚未实现。
 
 ## 1. 当前骨架
 
@@ -22,6 +22,8 @@
 - `POST /api/v1/outlines` 返回经校验的大纲，但不创建任务或写入数据库。
 - `SlidePlanningWorkflow` 使用 LangGraph `StateGraph` 完成规划、校验、一次修复和终止。
 - `SlidePlan` 用判别联合限定五种布局的必填字段，额外字段一律拒绝。
+- `PresentationRenderer` 将 `SlidePlan` 渲染为 16:9、五布局、可重新打开的可编辑 PPTX。
+- `LayoutRegistry`、`LayoutValidator` 与 `Theme` 分离布局分派、渲染前校验和样式。
 - `.env` 仅由后端读取，API Key 永远不进入浏览器。
 - `uv.lock` 与 `package-lock.json` 固定后端、前端依赖解析结果。
 
@@ -39,7 +41,7 @@ Vue 3 页面
                       ├─ LangGraph 页面规划（已实现）
                       ├─ LLM Provider Adapter（DeepSeek / Fake）
                       ├─ Pydantic 内容模型与校验
-                      ├─ LayoutRegistry + PresentationRenderer
+                      ├─ LayoutRegistry + PresentationRenderer（已实现）
                       └─ SQLite / SQLAlchemy 持久化
 ```
 

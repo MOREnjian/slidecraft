@@ -219,3 +219,49 @@ REAL_WORKFLOW_OK status=READY repair_attempts=0 layouts=TITLE,BULLET_LIST,CHART
 - 尚无“确认大纲”HTTP 接口或后台任务执行器；图目前通过服务层调用。
 - 图结果尚未写回 `slides` 表；阶段 5 将完成 API、后台运行和持久化编排。
 - 尚未实现 PPTX 渲染与布局溢出检查。
+
+## 阶段 4：PPTX 渲染
+
+状态：**已实现并通过实际文件生成与重新打开验证，合并到 `main`；里程碑标签
+`v1.0.0` 暂不在交付验收前创建**。
+
+### 已实现
+
+- `PresentationRenderer`：16:9 标准 PPTX、主题样式、统一页边距和页码。
+- `LayoutRegistry`：分派 `TITLE`、`BULLET_LIST`、`TWO_COLUMN`、`IMAGE_TEXT`、`CHART`。
+- `LayoutValidator`：渲染前检查布局注册与标题等必要条件。
+- 原生可编辑文本框、圆角面板与柱状图；不把页面导出成图片。
+- 统一主题色、字体和元素层级，所有渲染元素保持在页面边界内。
+- 输出后从内存重新打开并核对页数。
+- `RenderValidationError` 与 `OutputValidationError` 的稳定错误代码。
+- 详细说明与限制见 `docs/RENDERING.md`。
+
+### 实际验证
+
+```text
+uv run ruff check .
+All checks passed!
+
+uv run ruff format --check .
+47 files already formatted
+
+uv run pytest -q
+86 passed
+```
+
+实际生成临时 `.pptx` 并由 `python-pptx` 重新打开：
+
+```text
+RENDER_CHECK_OK bytes=40588 slides=5 charts=1
+```
+
+测试确认所有五种布局可打开、每页标题保持为文本形状、无整页 Picture 冒充、
+所有 shape 均在页面内、图表含原生 chart shape，以及损坏/空/页数错误输出被拒绝。
+
+### 明确未做
+
+- 尚未用 Microsoft PowerPoint 或 LibreOffice 做人工视觉检查；自动结论只覆盖
+  OOXML 有效性、可编辑对象和基础边界。
+- `IMAGE_TEXT` 目前渲染占位描述，未实现上传图片或自动搜图。
+- 尚未接入文件落盘、Artifact 数据库记录和下载 API。
+- 未创建最终 `v1.0.0` 标签，项目还有任务 API、后台编排、前端与局部重生成等阶段。
