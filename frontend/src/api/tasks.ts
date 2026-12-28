@@ -556,7 +556,7 @@ export async function confirmTaskOutline(
 ): Promise<Task | undefined> {
   const response = await http.post<unknown>(
     `/tasks/${encodeURIComponent(taskId)}/confirm-outline`,
-    { outline },
+    outline,
   )
   const raw = asObject(response.data)
   if (!raw || typeof response.data !== 'object') {
