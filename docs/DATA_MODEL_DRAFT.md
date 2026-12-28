@@ -1,7 +1,7 @@
-# 数据模型草案
+# 数据模型
 
-> 状态：阶段 0 草案，供阶段 1 实现和评审。以下字段名用于统一语义，不是已存在的
-> ORM 类或数据库迁移。
+> 状态：阶段 1 已按本文语义建立 Pydantic 模型与 SQLite 表。本文记录实现边界；
+> API 字段和后续迁移仍可能随评审调整。
 
 ## 1. 关系概览
 
@@ -11,6 +11,10 @@ GenerationTask 1 ── 1 Presentation 1 ── N Slide
 ```
 
 UUID 由后端生成。时间使用带时区的 UTC 时间，展示时再由前端本地化。
+
+实际表名：`generation_tasks`、`presentations`、`slides`、`file_artifacts`。
+SQLite 保存 ISO 语义的无时区时间值，自定义 `UTCDateTime` 列类型在读写边界统一
+转换为带 UTC 时区的 `datetime`。
 
 ## 2. GenerationTask
 
@@ -31,6 +35,16 @@ UUID 由后端生成。时间使用带时区的 UTC 时间，展示时再由前�
 `VALIDATING`、`EXPORTING`、`COMPLETED`、`FAILED`、`INTERRUPTED`。
 
 任何跳转都必须经过显式状态转换函数；任意字符串赋值应被拒绝。
+
+当前实现通过 `ALLOWED_TASK_TRANSITIONS` 表约束，允许的主要路径为：
+
+```text
+QUEUED → ANALYZING → AWAITING_OUTLINE_CONFIRMATION → GENERATING
+       → VALIDATING → EXPORTING → COMPLETED
+```
+
+运行中的 `ANALYZING`、`GENERATING`、`VALIDATING`、`EXPORTING` 可转为
+`INTERRUPTED`；分析、生成、校验和导出阶段可转为 `FAILED`。终态不能再次跳转。
 
 ## 3. Presentation
 
@@ -80,10 +94,11 @@ UUID 由后端生成。时间使用带时区的 UTC 时间，展示时再由前�
 
 下载接口只接受 `artifact_id`，根据数据库记录解析路径，不接受客户端文件路径。
 
-## 6. 待阶段 1 决定
+## 6. 当前实现决定
 
-- 表名使用单复数及保留字规避方式。
-- SQLAlchemy 2.x 声明式模型与 Pydantic 模型的边界。
-- SQLite 外键启用方式与并发写入设置。
-- 状态跳转是表驱动还是显式函数实现。
-- 删除策略：仅逻辑状态，还是允许删除未完成任务的关联记录。
+- 使用 SQLAlchemy 2.x 声明式模型；领域层用独立 Pydantic 模型隔离持久化对象。
+- SQLite 每次连接执行 `PRAGMA foreign_keys=ON`。
+- 状态跳转使用显式转换表与 `ensure_transition`，`TaskService` 在事务内更新。
+- 任务启动时间在首次进入 `ANALYZING` 时写入，终态写入 `finished_at`。
+- 服务启动可把遗留运行中任务批量标记为 `INTERRUPTED`，不修改排队或等待确认的任务。
+- 当前主要通过 ORM 关系和数据库约束表达级联；删除策略在引入删除接口前再冻结。

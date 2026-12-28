@@ -1,8 +1,20 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from slidecraft_backend.api.router import api_router
 from slidecraft_backend.config import get_settings
+from slidecraft_backend.persistence.database import get_database
+
+
+@asynccontextmanager
+async def lifespan(application: FastAPI) -> AsyncIterator[None]:
+    database = get_database()
+    database.create_schema()
+    application.state.database = database
+    yield
 
 
 def create_app() -> FastAPI:
@@ -11,6 +23,7 @@ def create_app() -> FastAPI:
         title=settings.app_name,
         version=settings.app_version,
         description="SlideCraft presentation generation API",
+        lifespan=lifespan,
     )
     application.add_middleware(
         CORSMiddleware,

@@ -27,12 +27,15 @@
 
 ## 当前实现状态
 
-项目处于阶段 0：最小可运行骨架。当前已有：
+项目已完成阶段 0，并实现阶段 1 的领域模型与持久化基础。当前已有：
 
 - `backend/`：FastAPI、Pydantic Settings、CORS、健康检查与基础测试。
+- `backend/src/slidecraft_backend/domain/`：Pydantic 模型、布局枚举和任务状态机。
+- `backend/src/slidecraft_backend/persistence/`：SQLAlchemy 表结构、SQLite 会话与外键约束。
+- `backend/src/slidecraft_backend/services/`：任务创建、读取、状态转换和中断标记。
 - `frontend/`：Vue 3、TypeScript、Vite、Vue Router、Axios、Element Plus。
 - DeepSeek 环境变量占位配置；阶段 0 不发起真实模型请求。
-- 数据模型、API 与架构草案；业务功能尚未实现。
+- 数据模型、API 与架构文档；工作流、任务 HTTP API 与业务功能尚未实现。
 
 详细进度和验证结果见 [`docs/PROGRESS.md`](docs/PROGRESS.md)。
 
