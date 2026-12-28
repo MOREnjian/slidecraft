@@ -128,3 +128,49 @@ uv run pytest -q
 - 没有新增任务 HTTP 接口；任务能力目前只存在于 Service 层。
 - 没有实现 DeepSeek 调用、LangGraph 工作流、PPTX 渲染或页面编辑。
 - `create_all` 只用于当前结构初始化；尚未引入数据库迁移工具。
+
+## 阶段 2：模型 Provider 与大纲
+
+状态：**实现与真实最小调用验证完成，尚待在功能分支验收合并**。
+
+### 已实现
+
+- `LLMProvider` 统一异步协议，以 Pydantic 模型作为结构化输出契约。
+- `DeepSeekProvider`：直接 HTTP 调用、JSON Output、JSON Schema 提示、超时与错误映射。
+- `FakeProvider`：支持 1—50 页离线确定性大纲及非法载荷注入。
+- `PresentationOutline` 与 `OutlineSlide`：顺序页码、允许布局、必填文本与列表约束。
+- `OutlineService`：校验页数，并用原始请求的受众和目标覆盖模型返回字段。
+- `POST /api/v1/outlines`：经 Pydantic 校验的结构化大纲预览。
+- 统一 API 错误包络；上游错误正文和密钥不会返回客户端。
+- `.env.example` 增加 Provider、模型地址、模型名和超时配置。
+
+### 实际验证
+
+离线自动化测试：
+
+```text
+uv run pytest -q
+64 passed
+```
+
+其中使用 `httpx.MockTransport` 检查：
+
+- DeepSeek URL、模型、JSON 模式、system schema 与 Authorization 头。
+- 缺少 Key、超时、连接失败、HTTP 429、非法 JSON 和非法 Schema。
+- 离线生成、页数错误、非连续页码、未知布局、额外字段和权威请求字段保护。
+- FastAPI 依赖覆盖、422/502/503 响应和稳定错误包络。
+
+真实 DeepSeek 最小调用（3 页）只输出了脱敏摘要：
+
+```text
+REAL_DEEPSEEK_OK slides=3 layouts=TITLE,BULLET_LIST,BULLET_LIST
+```
+
+真实密钥存在于当前进程环境变量，未输出、未复制、未写入仓库；临时验证脚本在
+调用完成后已删除。
+
+### 明确未做
+
+- `/api/v1/outlines` 不持久化任务，也不触发后续逐页规划。
+- 尚无 Schema 自动修复循环；非法响应当前返回 `LLM_INVALID_RESPONSE`。
+- 未实现 LangGraph、页面内容规划或 PPTX 渲染。

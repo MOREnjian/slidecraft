@@ -4,8 +4,10 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from slidecraft_backend.api.errors import application_error_handler
 from slidecraft_backend.api.router import api_router
 from slidecraft_backend.config import get_settings
+from slidecraft_backend.domain.errors import ApplicationError
 from slidecraft_backend.persistence.database import get_database
 
 
@@ -32,6 +34,7 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+    application.add_exception_handler(ApplicationError, application_error_handler)
     application.include_router(api_router, prefix=settings.api_prefix)
 
     @application.get("/", include_in_schema=False)

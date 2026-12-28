@@ -1,6 +1,6 @@
 # SlideCraft 架构
 
-> 状态：阶段 1。本文区分当前实现与后续计划；未标记为当前的内容尚未实现。
+> 状态：阶段 2。本文区分当前实现与后续计划；未标记为当前的内容尚未实现。
 
 ## 1. 当前骨架
 
@@ -17,6 +17,9 @@
 - 应用启动时通过 SQLAlchemy 在 SQLite 中创建任务、演示文稿、页面和产物四张表。
 - `domain` 保存 Pydantic 数据结构、布局枚举和显式任务状态转换表。
 - `TaskService` 已支持创建、读取、合法状态转换、失败摘要与运行中任务中断标记。
+- `OutlineService` 通过统一 Provider 协议生成并校验结构化大纲。
+- `DeepSeekProvider` 使用 JSON Output 与 Pydantic；`FakeProvider` 支持离线确定性测试。
+- `POST /api/v1/outlines` 返回经校验的大纲，但不创建任务或写入数据库。
 - `.env` 仅由后端读取，API Key 永远不进入浏览器。
 - `uv.lock` 与 `package-lock.json` 固定后端、前端依赖解析结果。
 
@@ -49,12 +52,13 @@ Python 渲染器负责坐标、样式和文件生成，不执行模型返回的�
 
 ### 3.2 DeepSeek 作为真实 Provider
 
-DeepSeek 配置由后端环境变量注入。阶段 2 将实现统一 Provider 接口：
+DeepSeek 配置由后端环境变量注入。阶段 2 已实现统一 Provider 接口：
 
 - `DeepSeekProvider`：真实 HTTP 调用。
 - `FakeProvider`：离线测试和演示。
 
-Pydantic 校验失败时最多修复一次，不建立无限重试循环。
+当前 Provider 对非法 JSON/Schema 直接返回稳定错误；最多一次修复将在阶段 3
+由工作流控制，不建立无限重试循环。
 
 ### 3.3 大纲确认是持久化业务状态
 
