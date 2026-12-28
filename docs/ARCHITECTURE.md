@@ -1,6 +1,6 @@
 # SlideCraft 架构
 
-> 状态：阶段 2。本文区分当前实现与后续计划；未标记为当前的内容尚未实现。
+> 状态：阶段 3。本文区分当前实现与后续计划；未标记为当前的内容尚未实现。
 
 ## 1. 当前骨架
 
@@ -20,6 +20,8 @@
 - `OutlineService` 通过统一 Provider 协议生成并校验结构化大纲。
 - `DeepSeekProvider` 使用 JSON Output 与 Pydantic；`FakeProvider` 支持离线确定性测试。
 - `POST /api/v1/outlines` 返回经校验的大纲，但不创建任务或写入数据库。
+- `SlidePlanningWorkflow` 使用 LangGraph `StateGraph` 完成规划、校验、一次修复和终止。
+- `SlidePlan` 用判别联合限定五种布局的必填字段，额外字段一律拒绝。
 - `.env` 仅由后端读取，API Key 永远不进入浏览器。
 - `uv.lock` 与 `package-lock.json` 固定后端、前端依赖解析结果。
 
@@ -34,14 +36,14 @@ Vue 3 页面
                  ├─ GenerationService
                  ├─ PresentationService
                  └─ ExportService
-                      ├─ LangGraph 单工作流
+                      ├─ LangGraph 页面规划（已实现）
                       ├─ LLM Provider Adapter（DeepSeek / Fake）
                       ├─ Pydantic 内容模型与校验
                       ├─ LayoutRegistry + PresentationRenderer
                       └─ SQLite / SQLAlchemy 持久化
 ```
 
-Application、Agent 与 Rendering 等模块按实施计划逐阶段加入，尚未提前创建空壳。
+Application、后台任务编排与 Rendering 等模块按实施计划逐阶段加入，尚未提前创建空壳。
 
 ## 3. 关键设计决策
 
@@ -57,8 +59,8 @@ DeepSeek 配置由后端环境变量注入。阶段 2 已实现统一 Provider �
 - `DeepSeekProvider`：真实 HTTP 调用。
 - `FakeProvider`：离线测试和演示。
 
-当前 Provider 对非法 JSON/Schema 直接返回稳定错误；最多一次修复将在阶段 3
-由工作流控制，不建立无限重试循环。
+Provider 对非法 JSON/Schema 返回稳定错误；页面规划工作流捕获该输出错误，并在
+预算允许时修复一次。超时、限流和连接错误直接终止，不建立无限重试循环。
 
 ### 3.3 大纲确认是持久化业务状态
 

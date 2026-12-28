@@ -27,7 +27,7 @@
 
 ## 当前实现状态
 
-项目已完成阶段 0、阶段 1，并实现阶段 2 的模型 Provider 与大纲生成。当前已有：
+项目已完成阶段 0、1、2，并实现阶段 3 的 LangGraph 页面规划工作流。当前已有：
 
 - `backend/`：FastAPI、Pydantic Settings、CORS、健康检查与基础测试。
 - `backend/src/slidecraft_backend/domain/`：Pydantic 模型、布局枚举和任务状态机。
@@ -35,9 +35,10 @@
 - `backend/src/slidecraft_backend/services/`：任务创建、读取、状态转换和中断标记。
 - `backend/src/slidecraft_backend/providers/`：DeepSeek 与离线 Fake Provider。
 - `POST /api/v1/outlines`：经 Pydantic 校验的结构化大纲预览。
+- `backend/src/slidecraft_backend/workflows/`：确认大纲后的页面规划、校验与一次修复。
 - `frontend/`：Vue 3、TypeScript、Vite、Vue Router、Axios、Element Plus。
-- DeepSeek 环境变量配置和真实 3 页最小调用验证。
-- 数据模型、API 与架构文档；LangGraph、任务 HTTP API、PPTX 渲染尚未实现。
+- DeepSeek 真实大纲与页面规划最小调用验证。
+- 数据模型、API、Provider 与工作流文档；任务 HTTP API、PPTX 渲染尚未实现。
 
 详细进度和验证结果见 [`docs/PROGRESS.md`](docs/PROGRESS.md)。
 

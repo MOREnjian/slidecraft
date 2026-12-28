@@ -175,3 +175,47 @@ REAL_DEEPSEEK_OK slides=3 layouts=TITLE,BULLET_LIST,BULLET_LIST
 - `/api/v1/outlines` 不持久化任务，也不触发后续逐页规划。
 - 尚无 Schema 自动修复循环；非法响应当前返回 `LLM_INVALID_RESPONSE`。
 - 未实现 LangGraph、页面内容规划或 PPTX 渲染。
+
+## 阶段 3：LangGraph 工作流
+
+状态：**已实现并通过离线与真实最小调用验证，合并到 `main`；里程碑标签
+`v0.3.0`**。
+
+### 已实现
+
+- `SlidePlanningWorkflow`：单个 LangGraph `StateGraph`。
+- 四个节点：`plan_slides`、`validate_slides`、`repair_slides`、`finalize`。
+- 条件边只在预算允许且存在校验错误时进入修复。
+- 修复预算只允许 0 或 1；每次修复进入节点即计数，Provider 失败也消耗预算。
+- `SlidePlan` 五种布局判别联合、布局必填字段、图表维度一致性与顺序页码校验。
+- 语义校验要求页数、页码、标题、布局与用户确认的大纲一致。
+- Provider 输出错误可触发一次修复；超时、限流、连接错误直接安全终止。
+- `SlidePlanningResult` 明确区分 `READY`/`FAILED`、错误、调用尝试和可渲染计划。
+- 详细说明见 `docs/WORKFLOW.md`。
+
+### 实际验证
+
+```text
+uv run ruff check .
+All checks passed!
+
+uv run ruff format --check .
+41 files already formatted
+
+uv run pytest -q
+77 passed
+```
+
+真实 DeepSeek 页面规划只输出脱敏摘要：
+
+```text
+REAL_WORKFLOW_OK status=READY repair_attempts=0 layouts=TITLE,BULLET_LIST,CHART
+```
+
+临时验证脚本在完成后已删除，真实密钥没有进入仓库或输出。
+
+### 明确未做
+
+- 尚无“确认大纲”HTTP 接口或后台任务执行器；图目前通过服务层调用。
+- 图结果尚未写回 `slides` 表；阶段 5 将完成 API、后台运行和持久化编排。
+- 尚未实现 PPTX 渲染与布局溢出检查。
