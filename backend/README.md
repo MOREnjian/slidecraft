@@ -2,8 +2,9 @@
 
 FastAPI backend for SlideCraft. The current backend exposes service metadata
 and a health endpoint, and contains the domain models, task state machine,
-SQLite schema, and task persistence service. Generation workflows and task HTTP
-endpoints beyond outline preview are intentionally not implemented yet.
+SQLite schema, task persistence service, DeepSeek/Fake providers, outline
+preview, and the confirmed-outline slide planning graph. Task HTTP endpoints
+and PPTX rendering are intentionally not implemented yet.
 
 ## Local development
 
