@@ -57,6 +57,11 @@ class GenerationTaskRecord(Base):
         JSON,
         nullable=False,
     )
+    outline: Mapped[dict[str, Any] | None] = mapped_column(
+        "outline_json",
+        JSON,
+        nullable=True,
+    )
     error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)

@@ -9,12 +9,14 @@ from slidecraft_backend.api.router import api_router
 from slidecraft_backend.config import get_settings
 from slidecraft_backend.domain.errors import ApplicationError
 from slidecraft_backend.persistence.database import get_database
+from slidecraft_backend.services.task_service import TaskService
 
 
 @asynccontextmanager
 async def lifespan(application: FastAPI) -> AsyncIterator[None]:
     database = get_database()
     database.create_schema()
+    TaskService(database).mark_running_tasks_interrupted()
     application.state.database = database
     yield
 
