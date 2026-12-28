@@ -17,6 +17,7 @@ class Settings(BaseSettings):
     app_version: str = "0.1.0"
     environment: str = "development"
     api_prefix: str = "/api/v1"
+    database_url: str = "sqlite:///./slidecraft.db"
     cors_origins: list[str] = Field(
         default_factory=lambda: [
             "http://localhost:5173",

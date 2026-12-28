@@ -78,3 +78,53 @@ npm run build
 
 先确认 `DATA_MODEL_DRAFT.md`，再定义 Pydantic 模型、SQLAlchemy 表、状态机和
 数据库测试。业务代码继续在功能分支中提交，不直接写入 `main`。
+
+## 阶段 1：领域模型与持久化
+
+状态：**实现与本地验证完成，尚待在功能分支验收合并**。
+
+### 已实现
+
+- Pydantic v2 模型：生成需求、任务、演示文稿、页面和文件产物。
+- 布局枚举只允许 `TITLE`、`BULLET_LIST`、`TWO_COLUMN`、`IMAGE_TEXT`、`CHART`。
+- 显式任务状态机：只允许合法跳转，终态不可再次跳转。
+- SQLAlchemy 2.x 四张表、关系、外键、唯一约束和检查约束。
+- `Database` 管理 SQLite 引擎、会话、事务回滚与释放。
+- `TaskService` 支持创建、读取、状态转换、失败摘要和启动时中断恢复。
+- FastAPI 生命周期在应用启动时自动建表。
+- UTC 时间在 SQLite 读写边界保持时区语义。
+
+### 实际验证
+
+```text
+uv run ruff check .
+All checks passed!
+
+uv run ruff format --check .
+21 files already formatted
+
+uv run pytest -q
+42 passed
+```
+
+测试包含：
+
+- 每种合法的任务状态跳转。
+- 非法跳转和终态跳转被拒绝，数据库记录保持不变。
+- 任务创建后关闭并重新打开 SQLite 文件仍可读取。
+- 开始时间、结束时间、失败摘要和缺失任务错误。
+- 服务启动只中断真正处于运行状态的任务。
+- Pydantic 非法页数、文本清理和未注册布局拒绝。
+- 四张表关系、JSON 字段、页面顺序、SQLite 外键和重复页索引。
+
+另用真实 Uvicorn 启动应用，确认：
+
+- 启动日志显示应用生命周期完成。
+- 当前目录生成被 Git 忽略的 `slidecraft.db`，大小 57,344 字节。
+- `GET /api/v1/health` 仍返回 `200`。
+
+### 明确未做
+
+- 没有新增任务 HTTP 接口；任务能力目前只存在于 Service 层。
+- 没有实现 DeepSeek 调用、LangGraph 工作流、PPTX 渲染或页面编辑。
+- `create_all` 只用于当前结构初始化；尚未引入数据库迁移工具。
