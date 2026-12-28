@@ -40,3 +40,12 @@ class TaskListResponse(DomainModel):
     total: int
     limit: int
     offset: int
+
+
+class ArtifactResponse(DomainModel):
+    id: UUID
+    presentation_id: UUID
+    original_filename: str
+    created_at: datetime
+    file_size: int
+    download_url: str

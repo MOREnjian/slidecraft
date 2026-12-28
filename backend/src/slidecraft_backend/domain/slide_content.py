@@ -73,3 +73,9 @@ class SlidePlan(DomainModel):
         if indexes != list(range(len(self.slides))):
             raise ValueError("slide_index must be sequential and start at 0.")
         return self
+
+
+class RegeneratedSlide(DomainModel):
+    """Provider response contract for regenerating exactly one target slide."""
+
+    slide: SlideContent

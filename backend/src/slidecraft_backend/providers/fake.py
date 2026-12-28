@@ -6,7 +6,7 @@ from pydantic import BaseModel, ValidationError
 
 from slidecraft_backend.domain.enums import LayoutType
 from slidecraft_backend.domain.outline import PresentationOutline
-from slidecraft_backend.domain.slide_content import SlidePlan
+from slidecraft_backend.domain.slide_content import RegeneratedSlide, SlidePlan
 from slidecraft_backend.providers.base import (
     LLMResponseValidationError,
     ProviderError,
@@ -55,6 +55,8 @@ class FakeProvider:
                 payload = self._sample_outline(context)
             elif response_model is SlidePlan:
                 payload = self._sample_slide_plan(context)
+            elif response_model is RegeneratedSlide:
+                payload = self._sample_regenerated_slide(context or {})
             else:
                 raise ProviderNotConfiguredError("FakeProvider 没有为当前响应模型配置离线数据。")
 
@@ -133,3 +135,38 @@ class FakeProvider:
                 base["chart_series"] = [{"name": "示例数值", "values": [1.0, 2.0]}]
             planned_slides.append(base)
         return {"slides": planned_slides}
+
+    @staticmethod
+    def _sample_regenerated_slide(context: Mapping[str, Any]) -> dict[str, Any]:
+        target = context.get("target_outline")
+        if not isinstance(target, Mapping):
+            target = {}
+        layout_value = target.get("layout_type") or LayoutType.TITLE.value
+        layout = LayoutType(str(layout_value))
+        slide_index = int(target.get("slide_index") or 0)
+        title = str(target.get("title") or "重新生成的页面")
+        key_message = str(target.get("key_message") or target.get("title") or "离线重生成要点")
+        slide: dict[str, Any] = {
+            "slide_index": slide_index,
+            "title": title,
+            "layout_type": layout.value,
+            "speaker_notes": "基于已确认大纲重新生成的离线示例。",
+        }
+        if layout is LayoutType.TITLE:
+            slide["subtitle"] = f"重新生成版本：{key_message}"[:180]
+        elif layout is LayoutType.BULLET_LIST:
+            slide["bullets"] = [
+                f"重新生成的要点：{key_message}"[:180],
+                "已在保留页面结构的前提下刷新本页内容。",
+            ]
+        elif layout is LayoutType.TWO_COLUMN:
+            slide["left_column"] = [f"重新生成的左栏要点：{key_message}"[:100]]
+            slide["right_column"] = ["已根据已确认大纲重新组织右栏内容。"]
+        elif layout is LayoutType.IMAGE_TEXT:
+            slide["image_placeholder_description"] = f"重新生成的视觉占位：{key_message}"[:120]
+            slide["bullets"] = [f"重新生成的要点：{key_message}"[:150]]
+        elif layout is LayoutType.CHART:
+            slide["chart_title"] = f"重新生成图表：{key_message}"[:80]
+            slide["chart_categories"] = ["阶段一", "阶段二"]
+            slide["chart_series"] = [{"name": "重新生成数值", "values": [2.0, 3.0]}]
+        return {"slide": slide}
