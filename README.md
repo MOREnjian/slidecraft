@@ -24,3 +24,49 @@
 - 本项目第一版不做联网研究、RAG、多 Agent 协作、在线幻灯片编辑器、账号/付费体系。
 - LLM 负责内容与页面规划；Python 负责校验、布局和 PPTX 渲染。
 - 任何简历成果必须以实际实现、测试和可展示证据为准。
+
+## 当前实现状态
+
+项目处于阶段 0：最小可运行骨架。当前已有：
+
+- `backend/`：FastAPI、Pydantic Settings、CORS、健康检查与基础测试。
+- `frontend/`：Vue 3、TypeScript、Vite、Vue Router、Axios、Element Plus。
+- DeepSeek 环境变量占位配置；阶段 0 不发起真实模型请求。
+- 数据模型、API 与架构草案；业务功能尚未实现。
+
+详细进度和验证结果见 [`docs/PROGRESS.md`](docs/PROGRESS.md)。
+
+## 本地启动
+
+后端使用 `uv` 管理 Python 3.12、虚拟环境和锁文件：
+
+```powershell
+cd backend
+uv sync
+uv run uvicorn slidecraft_backend.main:app --reload
+```
+
+前端在另一个终端启动：
+
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+
+浏览器访问 `http://127.0.0.1:5173`，API 文档位于
+`http://127.0.0.1:8000/docs`。
+
+## 测试与构建
+
+```powershell
+cd backend
+uv run pytest
+uv run ruff check .
+
+cd ..\frontend
+npm run build
+```
+
+DeepSeek 配置方式见 [`backend/.env.example`](backend/.env.example)。复制为
+`backend/.env` 后填写本地密钥即可；`.env` 已被 Git 忽略，不得提交。
