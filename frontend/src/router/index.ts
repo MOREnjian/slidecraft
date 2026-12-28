@@ -10,6 +10,14 @@ const router = createRouter({
       name: 'home',
       component: HomeView,
     },
+    {
+      path: '/tasks/:taskId',
+      name: 'task',
+      component: HomeView,
+      props: (route) => ({
+        taskId: typeof route.params.taskId === 'string' ? route.params.taskId : undefined,
+      }),
+    },
   ],
 })
 
