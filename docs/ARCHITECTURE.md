@@ -1,6 +1,6 @@
 # SlideCraft 架构
 
-> 状态：阶段 5。本文区分当前实现与后续计划；未标记为当前的内容尚未实现。
+> 状态：阶段 6 后端。本文区分当前实现与后续计划；未标记为当前的内容尚未实现。
 
 ## 1. 当前骨架
 
@@ -26,6 +26,8 @@
 - `LayoutRegistry`、`LayoutValidator` 与 `Theme` 分离布局分派、渲染前校验和样式。
 - `GenerationOrchestrator` 串联持久化状态、DeepSeek/Fake、LangGraph、渲染与 Artifact。
 - FastAPI 任务接口以 BackgroundTasks 执行模型流程；前端轮询状态并在确认后下载文件。
+- `SlideService` 支持受约束单页编辑、只重生成目标页和 CAS 编辑冲突保护。
+- `ExportService` 从当前数据库页面重新渲染并保存新 Artifact。
 - `.env` 仅由后端读取，API Key 永远不进入浏览器。
 - `uv.lock` 与 `package-lock.json` 固定后端、前端依赖解析结果。
 
