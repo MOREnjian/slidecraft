@@ -345,3 +345,26 @@ uv run ruff format --check .
 uv run pytest -q
 103 passed
 ```
+
+## 阶段 6：编辑与局部重新生成
+
+状态：**后端实现与验证完成，已合并 `main`；浏览器端未提供完整页面编辑表单**。
+
+### 已实现
+
+- `PUT /api/v1/slides/{slide_id}`：完整判别联合页面 JSON 编辑；未知布局、额外字段、
+  超容量内容和试图修改已确认 `slide_index`/标题/布局均被拒绝。
+- `POST /api/v1/slides/{slide_id}/regenerate`：Provider 只接收目标大纲页和当前内容，
+  一次调用重生成目标页；其他页面数据库行逐列保持不变。
+- 重新生成使用 compare-and-swap；模型调用期间页面被更新时，旧响应以
+  `409 SLIDE_CONFLICT` 拒绝覆盖。
+- `POST /api/v1/presentations/{id}/export`：从当前有序页面派生 `SlidePlan`，
+  重新渲染为新 PPTX Artifact，并返回安全下载元数据。
+- 12 项新增离线 API 测试；总测试数 **115 passed**。
+
+### 已核验与未核验
+
+- 自动化测试重新打开导出文件并检查编辑内容进入 PPTX。
+- 未在 Microsoft PowerPoint/LibreOffice 做人工视觉检查。
+- 浏览器工作台仍覆盖创建、确认、查看和下载；没有单页可视化编辑/重生成按钮，
+  该能力当前通过 REST API 可用，不把后端完成写成前端已完成。
