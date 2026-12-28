@@ -92,6 +92,28 @@ def test_renderer_rejects_plan_when_no_layouts_are_registered() -> None:
     assert len(exc_info.value.details["errors"]) == 5
 
 
+def test_validator_rejects_maximum_schema_bullet_density() -> None:
+    plan = SlidePlan.model_validate(
+        {
+            "slides": [
+                {
+                    "slide_index": 0,
+                    "title": "过长正文",
+                    "layout_type": "BULLET_LIST",
+                    "bullets": ["字" * 200 for _ in range(8)],
+                }
+            ]
+        }
+    )
+    renderer = PresentationRenderer()
+
+    errors = renderer.validator.validate(plan)
+
+    assert any("safe text capacity" in error for error in errors)
+    with pytest.raises(RenderValidationError):
+        renderer.render(plan)
+
+
 @pytest.mark.parametrize("data", [b"", b"not a pptx"])
 def test_output_validation_rejects_empty_or_corrupt_data(data: bytes) -> None:
     with pytest.raises(OutputValidationError):

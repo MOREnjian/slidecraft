@@ -36,13 +36,24 @@ async def test_fake_provider_generates_offline_outline() -> None:
 
 @pytest.mark.asyncio
 async def test_outline_service_rejects_wrong_slide_count() -> None:
-    provider = FakeProvider(payload=outline_payload(2))
+    provider = FakeProvider(payload=[outline_payload(2), outline_payload(2)])
     service = OutlineService(provider)
 
     with pytest.raises(OutlineValidationError) as exc_info:
         await service.generate(request_data(3))
 
     assert exc_info.value.details == {"expected": 3, "actual": 2}
+    assert provider.calls == 2
+
+
+@pytest.mark.asyncio
+async def test_outline_service_repairs_wrong_slide_count_once() -> None:
+    provider = FakeProvider(payload=[outline_payload(2), outline_payload(3)])
+
+    outline = await OutlineService(provider).generate(request_data(3))
+
+    assert len(outline.slides) == 3
+    assert provider.calls == 2
 
 
 @pytest.mark.asyncio
@@ -61,7 +72,19 @@ async def test_outline_service_preserves_authoritative_request_fields() -> None:
 
 @pytest.mark.asyncio
 async def test_fake_provider_invalid_payload_is_reported() -> None:
-    service = OutlineService(FakeProvider(payload={"title": "内容不完整"}))
+    provider = FakeProvider(payload=[{"title": "内容不完整"}, {"title": "内容仍不完整"}])
+    service = OutlineService(provider)
 
     with pytest.raises(LLMResponseValidationError):
         await service.generate(request_data())
+    assert provider.calls == 2
+
+
+@pytest.mark.asyncio
+async def test_outline_service_repairs_invalid_payload_once() -> None:
+    provider = FakeProvider(payload=[{"title": "内容不完整"}, outline_payload(3)])
+
+    outline = await OutlineService(provider).generate(request_data(3))
+
+    assert len(outline.slides) == 3
+    assert provider.calls == 2

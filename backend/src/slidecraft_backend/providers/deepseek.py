@@ -7,8 +7,11 @@ from pydantic import SecretStr, ValidationError
 
 from slidecraft_backend.providers.base import (
     LLMResponseValidationError,
+    ProviderAuthenticationError,
     ProviderConnectionError,
+    ProviderInsufficientBalanceError,
     ProviderNotConfiguredError,
+    ProviderRateLimitError,
     ProviderRequestError,
     ProviderTimeoutError,
     StructuredModel,
@@ -89,6 +92,12 @@ class DeepSeekProvider:
         except httpx.HTTPError as exc:
             raise ProviderConnectionError("无法连接 DeepSeek 服务，请稍后重试。") from exc
 
+        if response.status_code in {401, 403}:
+            raise ProviderAuthenticationError("DeepSeek 鉴权失败，请检查后端模型配置。")
+        if response.status_code == 402:
+            raise ProviderInsufficientBalanceError("DeepSeek 账户余额不足，请检查账户后重试。")
+        if response.status_code == 429:
+            raise ProviderRateLimitError("DeepSeek 请求过于频繁，请稍后重试。")
         if response.status_code >= 400:
             raise ProviderRequestError(response.status_code)
 

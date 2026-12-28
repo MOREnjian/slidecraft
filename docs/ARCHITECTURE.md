@@ -1,6 +1,6 @@
 # SlideCraft 架构
 
-> 状态：阶段 4。本文区分当前实现与后续计划；未标记为当前的内容尚未实现。
+> 状态：阶段 5。本文区分当前实现与后续计划；未标记为当前的内容尚未实现。
 
 ## 1. 当前骨架
 
@@ -24,6 +24,8 @@
 - `SlidePlan` 用判别联合限定五种布局的必填字段，额外字段一律拒绝。
 - `PresentationRenderer` 将 `SlidePlan` 渲染为 16:9、五布局、可重新打开的可编辑 PPTX。
 - `LayoutRegistry`、`LayoutValidator` 与 `Theme` 分离布局分派、渲染前校验和样式。
+- `GenerationOrchestrator` 串联持久化状态、DeepSeek/Fake、LangGraph、渲染与 Artifact。
+- FastAPI 任务接口以 BackgroundTasks 执行模型流程；前端轮询状态并在确认后下载文件。
 - `.env` 仅由后端读取，API Key 永远不进入浏览器。
 - `uv.lock` 与 `package-lock.json` 固定后端、前端依赖解析结果。
 
@@ -81,7 +83,8 @@ Provider 对非法 JSON/Schema 返回稳定错误；页面规划工作流捕获�
 - SQLite 连接启用 `PRAGMA foreign_keys=ON`，外键与检查约束由数据库再次验证。
 - 时间统一按 UTC 写入；自定义列类型在读取时恢复时区信息。
 - 当前通过 `create_all` 建表，版本迁移工具在数据库结构开始演进前再评估引入。
-- 当前没有任务 HTTP 路由；阶段 1 只通过 `TaskService` 和真实 SQLite 文件验证。
+- 任务、确认大纲、演示文稿、页面和 Artifact 下载路由均已接入真实 SQLite。
+- 进程重启中断处理由任务状态服务支持；应用内 BackgroundTasks 仍不是消息队列。
 
 ## 4. 边界
 

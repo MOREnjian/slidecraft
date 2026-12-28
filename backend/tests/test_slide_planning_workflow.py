@@ -94,6 +94,28 @@ async def test_semantic_error_is_repaired_once() -> None:
 
 
 @pytest.mark.asyncio
+async def test_repair_cannot_mutate_unaffected_slides() -> None:
+    outline = outline_data()
+    invalid = slide_plan_data(outline)
+    invalid["slides"][1]["title"] = "模型擅自修改的标题"
+    original_unaffected = invalid["slides"][4]["chart_series"]
+    repair = slide_plan_data(outline)
+    repair["slides"][4]["chart_series"] = [{"name": "被偷偷改写的系列", "values": [9, 9]}]
+    provider = FakeProvider(payload=[invalid, repair])
+
+    result = await SlidePlanningWorkflow(provider).run(
+        task_id=None,
+        request=request_data(),
+        outline=outline,
+    )
+
+    assert result.status is SlidePlanningStatus.READY
+    assert result.slides is not None
+    repaired_slide = result.slides.slides[4].model_dump(mode="json")
+    assert repaired_slide["chart_series"] == original_unaffected
+
+
+@pytest.mark.asyncio
 async def test_schema_error_is_repaired_once() -> None:
     outline = outline_data()
     invalid = {"slides": []}

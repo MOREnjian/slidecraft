@@ -36,6 +36,7 @@ class PlanningState(TypedDict, total=False):
     outline: dict[str, Any]
     slides: list[dict[str, Any]]
     validation_errors: list[str]
+    repair_slide_indexes: list[int]
     repair_attempts: int
     max_repair_attempts: int
     status: str
@@ -94,6 +95,7 @@ class SlidePlanningWorkflow:
             "request": request.model_dump(mode="json"),
             "outline": outline.model_dump(mode="json"),
             "validation_errors": [],
+            "repair_slide_indexes": [],
             "repair_attempts": 0,
             "max_repair_attempts": max_repairs,
             "status": SlidePlanningStatus.READY.value,
@@ -101,7 +103,7 @@ class SlidePlanningWorkflow:
         }
         final_state = await self.graph.ainvoke(initial)
         plan = (
-            SlidePlan.model_validate(final_state["slides"])
+            SlidePlan.model_validate({"slides": final_state["slides"]})
             if final_state.get("status") == SlidePlanningStatus.READY.value
             else None
         )
@@ -132,11 +134,12 @@ class SlidePlanningWorkflow:
             return {
                 "slides": [],
                 "validation_errors": [exc.message],
+                "repair_slide_indexes": [],
                 "error": None,
             }
         except ApplicationError as exc:
             return {"error": exc.message, "status": SlidePlanningStatus.FAILED.value}
-        return {"slides": plan.model_dump(mode="json")}
+        return {"slides": plan.model_dump(mode="json")["slides"]}
 
     async def _repair_slides(self, state: PlanningState) -> PlanningState:
         attempts = state.get("repair_attempts", 0) + 1
@@ -160,6 +163,7 @@ class SlidePlanningWorkflow:
                 "repair_attempts": attempts,
                 "slides": [],
                 "validation_errors": [exc.message],
+                "repair_slide_indexes": [],
                 "error": None,
             }
         except ApplicationError as exc:
@@ -168,9 +172,17 @@ class SlidePlanningWorkflow:
                 "error": exc.message,
                 "status": SlidePlanningStatus.FAILED.value,
             }
+        repaired = plan.model_dump(mode="json")
+        previous = state.get("slides", [])
+        invalid_indexes = set(state.get("repair_slide_indexes", []))
+        if previous and len(previous) == len(repaired["slides"]):
+            for index in range(len(repaired["slides"])):
+                if index not in invalid_indexes:
+                    repaired["slides"][index] = previous[index]
         return {
             "repair_attempts": attempts,
-            "slides": plan.model_dump(mode="json"),
+            "slides": repaired["slides"],
+            "repair_slide_indexes": [],
             "error": None,
         }
 
@@ -182,17 +194,19 @@ class SlidePlanningWorkflow:
             }
 
         try:
-            plan = SlidePlan.model_validate(state.get("slides", []))
+            plan = SlidePlan.model_validate({"slides": state.get("slides", [])})
         except ValidationError as exc:
             return {
                 "validation_errors": self._format_validation_errors(exc),
+                "repair_slide_indexes": self._validation_error_indexes(exc),
             }
 
         outline = PresentationOutline.model_validate(state["outline"])
-        errors = self._compare_with_outline(plan, outline)
+        errors, invalid_indexes = self._compare_with_outline(plan, outline)
         return {
-            "slides": plan.model_dump(mode="json"),
+            "slides": plan.model_dump(mode="json")["slides"],
             "validation_errors": errors,
+            "repair_slide_indexes": sorted(invalid_indexes),
         }
 
     def _route_after_validation(self, state: PlanningState) -> str:
@@ -226,21 +240,35 @@ class SlidePlanningWorkflow:
         return messages
 
     @staticmethod
+    def _validation_error_indexes(exc: ValidationError) -> list[int]:
+        indexes: set[int] = set()
+        for error in exc.errors():
+            location = error["loc"]
+            if len(location) >= 2 and location[0] == "slides" and isinstance(location[1], int):
+                indexes.add(location[1])
+        return sorted(indexes)
+
+    @staticmethod
     def _compare_with_outline(
         plan: SlidePlan,
         outline: PresentationOutline,
-    ) -> list[str]:
+    ) -> tuple[list[str], set[int]]:
         errors: list[str] = []
+        invalid_indexes: set[int] = set()
         if len(plan.slides) != len(outline.slides):
             errors.append(
                 f"页数不一致：大纲 {len(outline.slides)} 页，规划结果 {len(plan.slides)} 页"
             )
+            invalid_indexes.update(range(max(len(plan.slides), len(outline.slides))))
         for expected, actual in zip(outline.slides, plan.slides, strict=False):
             prefix = f"第 {expected.slide_index + 1} 页"
             if actual.slide_index != expected.slide_index:
                 errors.append(f"{prefix} slide_index 与大纲不一致")
+                invalid_indexes.add(expected.slide_index)
             if actual.layout_type is not expected.layout_type:
                 errors.append(f"{prefix} layout_type 与大纲不一致")
+                invalid_indexes.add(expected.slide_index)
             if actual.title != expected.title:
                 errors.append(f"{prefix} title 与大纲不一致")
-        return errors
+                invalid_indexes.add(expected.slide_index)
+        return errors, invalid_indexes
