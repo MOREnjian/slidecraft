@@ -7,8 +7,11 @@ import pytest
 from slidecraft_backend.domain.outline import PresentationOutline
 from slidecraft_backend.providers.base import (
     LLMResponseValidationError,
+    ProviderAuthenticationError,
     ProviderConnectionError,
+    ProviderInsufficientBalanceError,
     ProviderNotConfiguredError,
+    ProviderRateLimitError,
     ProviderRequestError,
     ProviderTimeoutError,
 )
@@ -126,16 +129,50 @@ async def test_deepseek_provider_maps_http_error_without_leaking_body() -> None:
         transport=httpx.MockTransport(handler),
     )
 
-    with pytest.raises(ProviderRequestError) as exc_info:
+    with pytest.raises(ProviderRateLimitError) as exc_info:
         await provider.generate_structured(
             system_prompt="system",
             user_prompt="user",
             response_model=PresentationOutline,
         )
 
-    assert exc_info.value.provider_status == 429
     assert "provider body" not in exc_info.value.message
     assert "unit-test-key" not in exc_info.value.message
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("status", "exception", "code"),
+    [
+        (401, ProviderAuthenticationError, "LLM_AUTH_FAILED"),
+        (402, ProviderInsufficientBalanceError, "LLM_INSUFFICIENT_BALANCE"),
+        (500, ProviderRequestError, "LLM_REQUEST_FAILED"),
+    ],
+)
+async def test_deepseek_provider_distinguishes_actionable_http_errors(
+    status: int,
+    exception: type[Exception],
+    code: str,
+) -> None:
+    async def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(status, request=request, json={"secret": "not echoed"})
+
+    provider = DeepSeekProvider(
+        api_key="unit-test-key",
+        base_url="https://api.deepseek.com",
+        model="deepseek-chat",
+        transport=httpx.MockTransport(handler),
+    )
+
+    with pytest.raises(exception) as exc_info:
+        await provider.generate_structured(
+            system_prompt="system",
+            user_prompt="user",
+            response_model=PresentationOutline,
+        )
+
+    assert exc_info.value.code == code
+    assert "not echoed" not in exc_info.value.message
 
 
 @pytest.mark.asyncio

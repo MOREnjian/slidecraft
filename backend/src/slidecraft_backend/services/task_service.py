@@ -1,7 +1,7 @@
 from datetime import datetime
 from uuid import UUID, uuid4
 
-from sqlalchemy import func, select, update
+from sqlalchemy import case, func, select, update
 
 from slidecraft_backend.domain.enums import (
     RUNNING_TASK_STATUSES,
@@ -181,17 +181,43 @@ class TaskService:
                 raise ValueError("error_message can only be set for FAILED tasks.")
 
             now = utc_now()
-            record.status = target.value
-            record.updated_at = now
+            values: dict[str, object] = {
+                "status": target.value,
+                "updated_at": now,
+            }
             if target is TaskStatus.ANALYZING:
-                record.started_at = record.started_at or now
+                values["started_at"] = case(
+                    (
+                        GenerationTaskRecord.started_at.is_(None),
+                        now,
+                    ),
+                    else_=GenerationTaskRecord.started_at,
+                )
             if target in TERMINAL_TASK_STATUSES:
-                record.finished_at = now
+                values["finished_at"] = now
             if target is TaskStatus.FAILED:
-                record.error_message = error_message or "Task failed."
+                values["error_message"] = error_message or "Task failed."
 
-            session.flush()
-            return self._to_data(record)
+            result = session.execute(
+                update(GenerationTaskRecord)
+                .where(
+                    GenerationTaskRecord.id == str(task_id),
+                    GenerationTaskRecord.status == current.value,
+                )
+                .values(**values)
+                .execution_options(synchronize_session=False)
+            )
+            if result.rowcount != 1:
+                session.expire(record)
+                refreshed = session.get(GenerationTaskRecord, str(task_id))
+                actual = TaskStatus(refreshed.status) if refreshed is not None else current
+                raise InvalidTaskStateTransition(actual, target)
+
+            session.expire(record)
+            refreshed = session.get(GenerationTaskRecord, str(task_id))
+            if refreshed is None:
+                raise TaskNotFoundError(task_id)
+            return self._to_data(refreshed)
 
     def mark_running_tasks_interrupted(self) -> list[GenerationTaskData]:
         with self.database.transaction() as session:

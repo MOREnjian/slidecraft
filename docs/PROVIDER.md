@@ -34,6 +34,9 @@ Pydantic 校验，调用方不会接收未校验的字典或可执行代码。
 | ProviderTimeoutError | `LLM_TIMEOUT` | 502 |
 | ProviderConnectionError | `LLM_UNAVAILABLE` | 502 |
 | ProviderRequestError | `LLM_REQUEST_FAILED` | 502 |
+| ProviderAuthenticationError | `LLM_AUTH_FAILED` | 502 |
+| ProviderInsufficientBalanceError | `LLM_INSUFFICIENT_BALANCE` | 402 |
+| ProviderRateLimitError | `LLM_RATE_LIMITED` | 429 |
 | LLMResponseValidationError | `LLM_INVALID_RESPONSE` | 502 |
 
 错误消息不包含 API Key 或上游响应正文。模型服务返回的原始内容不会直接写入日志。
@@ -67,4 +70,4 @@ DEEPSEEK_TIMEOUT_SECONDS=60
 - 真实 DeepSeek 调用生成 3 页大纲，布局为 `TITLE`、`BULLET_LIST`、
   `BULLET_LIST`，Pydantic 和页数校验均通过。
 - 自动化测试使用 `httpx.MockTransport` 检查请求格式及所有错误映射，不发生付费调用。
-- 本阶段尚未实现模型输出修复循环；阶段 3 只在工作流层加入有限次数修复。
+- 大纲服务对非法 JSON/Schema 或页数不一致最多修复一次；页面规划图同样只有一次修复预算。

@@ -3,8 +3,11 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 from sqlalchemy import inspect
 
+from slidecraft_backend.domain.enums import TaskStatus
+from slidecraft_backend.domain.schemas import PresentationRequest
 from slidecraft_backend.main import app, create_app
 from slidecraft_backend.persistence.database import Database
+from slidecraft_backend.services.task_service import TaskService
 
 client = TestClient(app)
 
@@ -61,4 +64,33 @@ def test_application_startup_creates_database_schema(
             "slides",
         }
 
+    database.dispose()
+
+
+def test_application_startup_marks_running_tasks_interrupted(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    database = Database(f"sqlite:///{tmp_path / 'startup-recovery.db'}")
+    database.create_schema()
+    service = TaskService(database)
+    task = service.create_task(
+        PresentationRequest(
+            topic="重启恢复",
+            audience="开发者",
+            purpose="验证应用启动恢复",
+            slide_count=3,
+        )
+    )
+    service.transition_task(task.id, TaskStatus.ANALYZING)
+    monkeypatch.setattr(
+        "slidecraft_backend.main.get_database",
+        lambda: database,
+    )
+
+    with TestClient(create_app()):
+        recovered = service.get_task(task.id)
+
+    assert recovered.status is TaskStatus.INTERRUPTED
+    assert recovered.finished_at is not None
     database.dispose()

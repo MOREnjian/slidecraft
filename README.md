@@ -27,7 +27,8 @@
 
 ## 当前实现状态
 
-项目已完成阶段 0、1、2、3，并实现阶段 4 的五布局 PPTX 渲染。当前已有：
+项目已完成阶段 0–5：从任务创建、大纲确认、页面规划到渲染下载的后端闭环和
+浏览器工作台均已实现。当前已有：
 
 - `backend/`：FastAPI、Pydantic Settings、CORS、健康检查与基础测试。
 - `backend/src/slidecraft_backend/domain/`：Pydantic 模型、布局枚举和任务状态机。
@@ -37,9 +38,10 @@
 - `POST /api/v1/outlines`：经 Pydantic 校验的结构化大纲预览。
 - `backend/src/slidecraft_backend/workflows/`：确认大纲后的页面规划、校验与一次修复。
 - `backend/src/slidecraft_backend/rendering/`：布局注册、主题、边界校验与可编辑 PPTX。
+- `backend/src/slidecraft_backend/api/routes/`：任务、确认大纲、演示文稿、页面和下载接口。
 - `frontend/`：Vue 3、TypeScript、Vite、Vue Router、Axios、Element Plus。
 - DeepSeek 真实大纲与页面规划最小调用验证。
-- 数据模型、API、Provider、工作流与渲染文档；任务 HTTP API 与前端业务页尚未实现。
+- 数据模型、API、Provider、工作流与渲染文档；任务编辑、局部重生成和最终交付验收尚未实现。
 
 详细进度和验证结果见 [`docs/PROGRESS.md`](docs/PROGRESS.md)。
 

@@ -265,3 +265,83 @@ RENDER_CHECK_OK bytes=40588 slides=5 charts=1
 - `IMAGE_TEXT` 目前渲染占位描述，未实现上传图片或自动搜图。
 - 尚未接入文件落盘、Artifact 数据库记录和下载 API。
 - 未创建最终 `v1.0.0` 标签，项目还有任务 API、后台编排、前端与局部重生成等阶段。
+
+## 阶段 5：任务 API 与业务前端
+
+状态：**已实现并完成真实 HTTP 端到端闭环，本地集成验证通过**。
+
+### 已实现
+
+- `POST /api/v1/tasks`：创建任务并后台生成大纲，初始返回 202/QUEUED。
+- `GET /api/v1/tasks`：分页任务列表并附带 presentation/artifact 提示。
+- `GET /api/v1/tasks/{id}`：状态、错误、结构化大纲与产物关联。
+- `POST /api/v1/tasks/{id}/confirm-outline`：确认原始大纲 JSON，后台规划、渲染并保存产物。
+- `GET /api/v1/presentations/{id}` 与 `/slides`：读取演示文稿元数据与页面。
+- `GET /api/v1/artifacts/{id}/download`：按 UUID 与数据库记录安全下载 PPTX。
+- `GenerationOrchestrator`：串联状态机、Provider、LangGraph、渲染、Artifact 和失败记录。
+- Vue 工作台：创建表单、任务列表、详情轮询、结构化/JSON 大纲编辑与确认、
+  五布局页面预览、Artifact 下载、加载/失败/重试/移动端状态。
+- 确认接口请求体已与实际 FastAPI 契约对齐为原始 `PresentationOutline`。
+
+### 实际验证
+
+```text
+uv run pytest -q
+94 passed
+
+npm run build
+✓ built
+```
+
+使用 `LLM_PROVIDER=fake` 启动真实 Uvicorn，通过 HTTP 走完整流程：
+
+```json
+{
+  "status": "COMPLETED",
+  "created_status": "QUEUED",
+  "confirmed_status": "GENERATING",
+  "presentation_status": "READY",
+  "slides": 5,
+  "layouts": ["TITLE", "BULLET_LIST", "TWO_COLUMN", "IMAGE_TEXT", "CHART"],
+  "pptx_bytes": 41295,
+  "zip_signature": true
+}
+```
+
+临时数据库、产物与验收脚本均在验证后删除。
+
+### 明确未做
+
+- BackgroundTasks 是单进程演示级执行，进程重启只会将遗留运行中任务标为
+  `INTERRUPTED`，不会自动续跑。
+- 浏览器端仅完成 TypeScript 生产构建和静态契约核对，未做人工像素级视觉验收。
+- 页面编辑、单页局部重生成和重新导出仍属于下一阶段。
+
+## 独立审查与加固
+
+只读审查代理对阶段 0–4 提出 3 个 P1 实施缺陷和 3 个 P2，已逐项处理：
+
+- **P1 启动恢复**：FastAPI lifespan 现会调用 `mark_running_tasks_interrupted()`；
+  新测试真实启动应用并确认 `ANALYZING` 任务转为 `INTERRUPTED`。
+- **P1 状态竞争**：`transition_task` 改为带旧状态条件的 UPDATE/CAS；新并发测试用
+  两个独立数据库连接和 barrier 同时抢占，确认恰好一个成功、一个冲突。
+- **P1 修复误改无错页面**：工作流记录失败页索引，修复后强制恢复未失败页面；
+  新测试让修复响应偷改正常图表，最终结果仍保留原内容。
+- **P2 文本容量**：渲染前增加各布局字符容量、图表维度与有限数值检查。
+- **P2 Provider 错误**：鉴权、余额不足、限流和普通 HTTP 错误拥有不同稳定错误码。
+- **P2 大纲修复**：非法 JSON/Schema 或页数错误最多修复一次，两次失败终止。
+- 审查指出阶段 0–4 尚未达到 v1，这是正确判断；其中任务 API、后台编排、前端闭环
+  已在阶段 5 补上，页面编辑、真实 MySQL/Office 人工验证等仍在后续检查表中保持未完成。
+
+加固后最终自动化结果：
+
+```text
+uv run ruff check .
+All checks passed!
+
+uv run ruff format --check .
+55 files already formatted
+
+uv run pytest -q
+103 passed
+```

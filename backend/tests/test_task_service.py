@@ -1,5 +1,7 @@
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from threading import Barrier
 from uuid import uuid4
 
 import pytest
@@ -148,3 +150,46 @@ def test_startup_marks_only_running_tasks_interrupted(
     assert interrupted[0].finished_at is not None
     assert service.get_task(queued.id).status is TaskStatus.QUEUED
     assert service.get_task(waiting.id).status is TaskStatus.AWAITING_OUTLINE_CONFIRMATION
+
+
+def test_concurrent_transition_allows_only_one_winner(
+    database: Database,
+    service: TaskService,
+    request_data: PresentationRequest,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    task = service.create_task(request_data)
+    barrier = Barrier(2)
+
+    def synchronized_ensure(current: TaskStatus, target: TaskStatus) -> None:
+        if current is TaskStatus.QUEUED and target is TaskStatus.ANALYZING:
+            barrier.wait(timeout=5)
+        from slidecraft_backend.domain.enums import ensure_transition
+
+        ensure_transition(current, target)
+
+    monkeypatch.setattr(
+        "slidecraft_backend.services.task_service.ensure_transition",
+        synchronized_ensure,
+    )
+
+    def attempt() -> TaskStatus | str:
+        local_database = Database(database.database_url)
+        try:
+            try:
+                result = TaskService(local_database).transition_task(
+                    task.id,
+                    TaskStatus.ANALYZING,
+                )
+                return result.status
+            except InvalidTaskStateTransition:
+                return "conflict"
+        finally:
+            local_database.dispose()
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        outcomes = list(pool.map(lambda _: attempt(), range(2)))
+
+    assert outcomes.count(TaskStatus.ANALYZING) == 1
+    assert outcomes.count("conflict") == 1
+    assert service.get_task(task.id).status is TaskStatus.ANALYZING

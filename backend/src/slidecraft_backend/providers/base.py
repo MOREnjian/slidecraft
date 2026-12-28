@@ -37,6 +37,21 @@ class ProviderRequestError(ProviderError):
         )
 
 
+class ProviderAuthenticationError(ProviderError):
+    code = "LLM_AUTH_FAILED"
+    http_status = 502
+
+
+class ProviderInsufficientBalanceError(ProviderError):
+    code = "LLM_INSUFFICIENT_BALANCE"
+    http_status = 402
+
+
+class ProviderRateLimitError(ProviderError):
+    code = "LLM_RATE_LIMITED"
+    http_status = 429
+
+
 class LLMResponseValidationError(ProviderError):
     code = "LLM_INVALID_RESPONSE"
 

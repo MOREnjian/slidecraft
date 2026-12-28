@@ -1,6 +1,6 @@
 # API 草案
 
-> 状态：阶段 2。已实现健康检查和大纲预览，其余接口仍是计划。
+> 状态：阶段 5。任务主流程接口已实现；编辑和局部重生成仍是计划。
 
 统一前缀：`/api/v1`。请求和响应使用 JSON，错误采用统一结构：
 
@@ -38,34 +38,37 @@ Provider 错误采用相同错误包络，例如：
 }
 ```
 
-## 2. 计划中的任务接口
+## 2. 已实现的任务接口
 
 | 方法 | 路径 | 输入概要 | 输出概要 |
 | --- | --- | --- | --- |
-| POST | `/tasks` | topic、audience、purpose、slide_count、style | 202 + 任务 |
-| GET | `/tasks` | 分页参数 | 任务摘要列表 |
-| GET | `/tasks/{task_id}` | 无 | 任务状态、错误和大纲摘要 |
-| POST | `/tasks/{task_id}/confirm-outline` | 确认后的大纲 | 触发页面生成 |
-| POST | `/tasks/{task_id}/cancel` | 无 | 支持时取消，否则明确报错 |
+| POST | `/tasks` | topic、audience、purpose、slide_count、style | 202 + QUEUED 任务，后台生成大纲 |
+| GET | `/tasks` | limit、offset | 摘要列表、总数和 Artifact 提示 |
+| GET | `/tasks/{task_id}` | 无 | 状态、错误、大纲、presentation_id、artifact_id |
+| POST | `/tasks/{task_id}/confirm-outline` | 原始 `PresentationOutline` JSON | 202 + GENERATING 任务 |
 
-创建接口成功返回 `202`，因为模型调用由后台任务执行；输入校验失败返回 `422`，
-资源不存在返回 `404`，非法状态转换返回 `409`。
+创建接口成功返回 `202`，模型调用由应用内后台任务执行；输入校验失败返回 `422`，
+资源不存在返回 `404`，非法状态转换返回 `409`。确认接口的请求体直接是
+`PresentationOutline`，不是 `{ "outline": ... }` 包装对象。
 
-## 3. 计划中的演示文稿接口
+## 3. 已实现的演示文稿接口
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
 | GET | `/presentations/{presentation_id}` | 获取演示文稿元数据 |
 | GET | `/presentations/{presentation_id}/slides` | 按 slide_index 获取页面 |
-| PUT | `/slides/{slide_id}` | 修改单页结构化内容并重新校验 |
-| POST | `/slides/{slide_id}/regenerate` | 只重新生成指定页 |
-| POST | `/presentations/{presentation_id}/export` | 根据当前数据重新导出 |
+| PUT | `/slides/{slide_id}` | 计划：修改单页结构化内容并重新校验 |
+| POST | `/slides/{slide_id}/regenerate` | 计划：只重新生成指定页 |
+| POST | `/presentations/{presentation_id}/export` | 计划：根据当前数据重新导出 |
 
 ## 4. 文件接口
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
 | GET | `/artifacts/{artifact_id}/download` | 通过数据库记录安全返回文件 |
+
+Artifact 下载已实现：数据库只保存服务端相对路径，下载接口只接受 UUID，
+响应使用 `application/vnd.openxmlformats-officedocument.presentationml.presentation`。
 
 ## 5. 接口契约原则
 
