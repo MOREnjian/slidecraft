@@ -8,9 +8,11 @@ from slidecraft_backend.providers.base import LLMProvider, ProviderNotConfigured
 from slidecraft_backend.providers.deepseek import DeepSeekProvider
 from slidecraft_backend.providers.fake import FakeProvider
 from slidecraft_backend.services.artifact_service import ArtifactService
+from slidecraft_backend.services.export_service import ExportService
 from slidecraft_backend.services.generation_service import GenerationOrchestrator
 from slidecraft_backend.services.outline_service import OutlineService
 from slidecraft_backend.services.presentation_service import PresentationService
+from slidecraft_backend.services.slide_service import SlideService
 from slidecraft_backend.services.task_service import TaskService
 
 
@@ -52,6 +54,20 @@ def get_artifact_service(
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> ArtifactService:
     return ArtifactService(database, settings.artifact_storage_dir)
+
+
+def get_slide_service(
+    provider: Annotated[LLMProvider, Depends(get_llm_provider)],
+    database: Annotated[Database, Depends(get_database)],
+) -> SlideService:
+    return SlideService(provider=provider, database=database)
+
+
+def get_export_service(
+    database: Annotated[Database, Depends(get_database)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> ExportService:
+    return ExportService(database, settings.artifact_storage_dir)
 
 
 def get_generation_orchestrator(

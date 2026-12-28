@@ -1,5 +1,6 @@
 from uuid import UUID, uuid4
 
+from pydantic import ValidationError
 from sqlalchemy import select
 
 from slidecraft_backend.domain.enums import (
@@ -21,6 +22,15 @@ class PresentationNotFoundError(ApplicationError):
     def __init__(self, presentation_id: UUID) -> None:
         self.presentation_id = presentation_id
         super().__init__(f"演示文稿 {presentation_id} 不存在。")
+
+
+class PresentationPlanInvalidError(ApplicationError):
+    code = "PRESENTATION_PLAN_INVALID"
+    http_status = 409
+
+    def __init__(self, presentation_id: UUID) -> None:
+        self.presentation_id = presentation_id
+        super().__init__(f"演示文稿 {presentation_id} 的已存储页面无法组成有效页面计划。")
 
 
 class PresentationService:
@@ -102,6 +112,25 @@ class PresentationService:
                 .order_by(SlideRecord.slide_index)
             ).all()
             return [self._slide_to_data(record) for record in records]
+
+    def get_plan(self, presentation_id: UUID) -> SlidePlan:
+        """Derive a validated SlidePlan from the currently persisted slide rows."""
+        with self.database.session() as session:
+            presentation = session.get(PresentationRecord, str(presentation_id))
+            if presentation is None:
+                raise PresentationNotFoundError(presentation_id)
+            records = session.scalars(
+                select(SlideRecord)
+                .where(SlideRecord.presentation_id == str(presentation_id))
+                .order_by(SlideRecord.slide_index)
+            ).all()
+            try:
+                plan = SlidePlan.model_validate({"slides": [record.content for record in records]})
+            except ValidationError as exc:
+                raise PresentationPlanInvalidError(presentation_id) from exc
+            if len(plan.slides) != presentation.slide_count:
+                raise PresentationPlanInvalidError(presentation_id)
+            return plan
 
     @staticmethod
     def _to_data(record: PresentationRecord) -> PresentationData:

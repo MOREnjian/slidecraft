@@ -1,6 +1,6 @@
 # API 草案
 
-> 状态：阶段 5。任务主流程接口已实现；编辑和局部重生成仍是计划。
+> 状态：阶段 6。任务主流程、单页编辑、单页局部重生成与重新导出均已实现。
 
 统一前缀：`/api/v1`。请求和响应使用 JSON，错误采用统一结构：
 
@@ -57,9 +57,25 @@ Provider 错误采用相同错误包络，例如：
 | --- | --- | --- |
 | GET | `/presentations/{presentation_id}` | 获取演示文稿元数据 |
 | GET | `/presentations/{presentation_id}/slides` | 按 slide_index 获取页面 |
-| PUT | `/slides/{slide_id}` | 计划：修改单页结构化内容并重新校验 |
-| POST | `/slides/{slide_id}/regenerate` | 计划：只重新生成指定页 |
-| POST | `/presentations/{presentation_id}/export` | 计划：根据当前数据重新导出 |
+| PUT | `/slides/{slide_id}` | 修改单页结构化内容并重新校验，返回 `SlideData` |
+| POST | `/slides/{slide_id}/regenerate` | 只重新生成指定页，返回更新后的 `SlideData` |
+| POST | `/presentations/{presentation_id}/export` | 根据当前页面重新渲染并保存新产物，`201` |
+
+`PUT /slides/{slide_id}` 的请求体是原始结构化页面内容，不是包装对象。请求必须通过
+对应 `layout_type` 的完整判别联合 Schema；未知布局与额外字段返回 `422`。`title`、
+`layout_type` 和 `slide_index` 属于已确认大纲，修改它们返回
+`422 SLIDE_OUTLINE_MISMATCH`；布局容量或渲染前检查失败返回
+`422 SLIDE_VALIDATION_FAILED`。失败时数据库不写入任何页面。
+
+`POST /slides/{slide_id}/regenerate` 只将目标页的大纲信息与当前内容交给 Provider，
+要求返回单页 `RegeneratedSlide`，一次请求只调用 Provider 一次。输出仍须满足目标页的
+标题、布局、页码与容量约束，否则不写入。若 Provider 调用期间目标页出现更新的编辑，
+接口返回 `409 SLIDE_CONFLICT`，不会覆盖新内容。两种写操作都只更新目标行。
+
+`POST /presentations/{presentation_id}/export` 从数据库当前页面派生 `SlidePlan`，
+经校验和渲染后创建新 Artifact。响应返回 `id`、`presentation_id`、
+`original_filename`、`created_at`、`file_size` 与 `download_url`，不返回服务器内部
+`file_path`；旧 Artifact 与其文件保持不变。
 
 ## 4. 文件接口
 
